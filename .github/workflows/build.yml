@@ -17,8 +17,8 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-
-    - name: Setup Android SDK with accept-sdk-licenses true
+           accept-sdk-licenses true:    
+    
       uses: android-actions/setup-android@v3
 
     - name: Make gradlew executable
