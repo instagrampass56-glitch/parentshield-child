@@ -19,9 +19,6 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-sdk-licenses: true
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
