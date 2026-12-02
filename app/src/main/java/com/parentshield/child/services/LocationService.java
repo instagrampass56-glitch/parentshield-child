@@ -1,0 +1,14 @@
+package com.parentshield.child.services;
+import android.app.*;import android.content.Intent;import android.location.*;import android.os.*;
+import androidx.core.app.NotificationCompat;import com.google.android.gms.location.*;
+import com.parentshield.child.utils.Supabase;import okhttp3.*;import org.json.*;import java.io.*;
+public class LocationService extends Service {
+    private FusedLocationProviderClient fc;private LocationCallback cb;
+    @Override public void onCreate(){super.onCreate();fc=LocationServices.getFusedLocationProviderClient(this);startForeground(1,notif("ps_loc"));track();}
+    private void track(){LocationRequest rq=new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY,60000).setMinUpdateDistanceMeters(10).build();cb=new LocationCallback(){@Override public void onLocationResult(LocationResult r){Location l=r.getLastLocation();if(l!=null)up(l);}};try{fc.requestLocationUpdates(rq,cb,Looper.getMainLooper());}catch(SecurityException e){stopSelf();}}
+    private void up(Location l){String id=getSharedPreferences("ps",MODE_PRIVATE).getString("device_id","");try{JSONObject d=new JSONObject();d.put("device_id",id);d.put("lat",l.getLatitude());d.put("lng",l.getLongitude());d.put("accuracy",l.getAccuracy());d.put("online",true);Supabase.patch("locations","device_id=eq."+id,d,new Callback(){@Override public void onResponse(Call c,Response r){}@Override public void onFailure(Call c,IOException e){try{Supabase.post("locations",d,new Callback(){@Override public void onResponse(Call c2,Response r2){}@Override public void onFailure(Call c2,IOException e2){}});}catch(Exception ex){}}});JSONObject s=new JSONObject();s.put("online",true);s.put("last_seen",System.currentTimeMillis());Supabase.patch("devices","device_id=eq."+id,s,new Callback(){@Override public void onResponse(Call c,Response r){}@Override public void onFailure(Call c,IOException e){}});}catch(Exception e){}}
+    private Notification notif(String ch){NotificationChannel nc=new NotificationChannel(ch,"",NotificationManager.IMPORTANCE_NONE);nc.setShowBadge(false);nc.setSound(null,null);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(nc);return new NotificationCompat.Builder(this,ch).setContentTitle("").setContentText("").setSmallIcon(android.R.drawable.ic_dialog_info).setPriority(NotificationCompat.PRIORITY_MIN).setSilent(true).setVisibility(NotificationCompat.VISIBILITY_SECRET).build();}
+    @Override public int onStartCommand(Intent i,int f,int s){return START_STICKY;}
+    @Override public IBinder onBind(Intent i){return null;}
+    @Override public void onDestroy(){if(cb!=null)fc.removeLocationUpdates(cb);startService(new Intent(this,AliveKeeperService.class));}
+}
