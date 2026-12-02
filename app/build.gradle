@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     compileSdk 34
-    namespace com.parentshield.child
+    namespace  "com.parentshield.child"
     defaultConfig {
         applicationId "com.parentshield.child"
         minSdk 26; targetSdk 34; versionCode 1; versionName "1.0"
