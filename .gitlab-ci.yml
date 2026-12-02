@@ -1,0 +1,22 @@
+image: openjdk:17-jdk
+variables:
+  SDK: "11076708"
+before_script:
+  - apt-get update -qq && apt-get install -y wget unzip > /dev/null
+  - wget -q https://dl.google.com/android/repository/commandlinetools-linux-_latest.zip
+  - mkdir -p sdk/cmdline-tools && unzip -q commandlinetools-linux-*.zip -d sdk/cmdline-tools
+  - mv sdk/cmdline-tools/cmdline-tools sdk/cmdline-tools/latest 2>/dev/null || true
+  - export ANDROID_SDK_ROOT=/home/claude/sdk
+  - export PATH=/home/claude/.npm-global/bin:/home/claude/.local/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/cmdline-tools/latest/bin
+  - yes | sdkmanager --licenses > /dev/null 2>&1
+  - sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+  - chmod +x ./gradlew
+build:
+  stage: build
+  script:
+    - ./gradlew assembleDebug --no-daemon
+  artifacts:
+    name: "ParentShield-Child-APK"
+    paths:
+      - app/build/outputs/apk/debug/app-debug.apk
+    expire_in: 7 days
