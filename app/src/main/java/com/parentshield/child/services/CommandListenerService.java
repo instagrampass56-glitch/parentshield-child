@@ -1,0 +1,14 @@
+package com.parentshield.child.services;
+import android.app.*;import android.app.admin.*;import android.content.*;import android.os.*;import androidx.core.app.NotificationCompat;
+import com.parentshield.child.utils.Supabase;import okhttp3.*;import org.json.*;import java.io.*;
+public class CommandListenerService extends Service {
+    private final Handler h=new Handler(Looper.getMainLooper());private String id;
+    private final Runnable poll=new Runnable(){@Override public void run(){fetch();h.postDelayed(this,10000);}};
+    @Override public void onCreate(){super.onCreate();id=getSharedPreferences("ps",MODE_PRIVATE).getString("device_id","");startForeground(6,notif());h.post(poll);}
+    private void fetch(){if(id.isEmpty())return;Supabase.cmds(id,new Callback(){@Override public void onResponse(Call c,Response r) throws IOException{try{JSONArray a=new JSONArray(r.body().string());for(int i=0;i<a.length();i++){JSONObject cmd=a.getJSONObject(i);exec(cmd.getString("command_type"));Supabase.done(cmd.getString("id"),new Callback(){@Override public void onResponse(Call c2,Response r2){}@Override public void onFailure(Call c2,IOException e2){}});}}catch(Exception e){}}@Override public void onFailure(Call c,IOException e){}});}
+    private void exec(String t){switch(t){case "lock_screen":DevicePolicyManager d=(DevicePolicyManager)getSystemService(DEVICE_POLICY_SERVICE);ComponentName a=new ComponentName(this,com.parentshield.child.receivers.DeviceAdminReceiver.class);if(d.isAdminActive(a))d.lockNow();break;case "camera_front":startService(new Intent(this,RemoteCameraService.class).putExtra("cam","front"));break;case "camera_back":startService(new Intent(this,RemoteCameraService.class).putExtra("cam","back"));break;case "screenshot":startService(new Intent(this,ScreenCaptureService.class));break;case "mute":android.media.AudioManager am=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);if(am!=null)am.setRingerMode(android.media.AudioManager.RINGER_MODE_SILENT);break;case "wifi_off":android.net.wifi.WifiManager wm=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);if(wm!=null)wm.setWifiEnabled(false);break;}}
+    private Notification notif(){NotificationChannel ch=new NotificationChannel("ps_cmd","",NotificationManager.IMPORTANCE_NONE);ch.setShowBadge(false);ch.setSound(null,null);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);return new NotificationCompat.Builder(this,"ps_cmd").setContentTitle("").setSmallIcon(android.R.drawable.ic_dialog_info).setPriority(NotificationCompat.PRIORITY_MIN).setSilent(true).setVisibility(NotificationCompat.VISIBILITY_SECRET).build();}
+    @Override public int onStartCommand(Intent i,int f,int s){return START_STICKY;}
+    @Override public IBinder onBind(Intent i){return null;}
+    @Override public void onDestroy(){h.removeCallbacks(poll);super.onDestroy();}
+}
