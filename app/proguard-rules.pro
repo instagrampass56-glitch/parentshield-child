@@ -1,0 +1,2 @@
+-keep class com.parentshield.** { *; }
+-dontwarn okhttp3.**
