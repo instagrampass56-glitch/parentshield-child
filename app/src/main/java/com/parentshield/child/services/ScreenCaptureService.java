@@ -1,0 +1,15 @@
+package com.parentshield.child.services;
+import android.app.*;import android.content.Intent;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.util.*;import android.view.*;import androidx.core.app.NotificationCompat;
+import com.parentshield.child.utils.Supabase;import okhttp3.*;import java.io.*;import java.nio.*;
+public class ScreenCaptureService extends Service {
+    public static int resultCode=-1;public static Intent resultData=null;
+    private MediaProjection proj;private VirtualDisplay vd;private ImageReader reader;private final Handler h=new Handler(Looper.getMainLooper());private String id;
+    private final Runnable shot=new Runnable(){@Override public void run(){cap();h.postDelayed(this,60000);}};
+    @Override public void onCreate(){super.onCreate();id=getSharedPreferences("ps",MODE_PRIVATE).getString("device_id","");startForeground(2,notif());}
+    @Override public int onStartCommand(Intent i,int f,int s){if(resultData!=null&&proj==null){MediaProjectionManager mgr=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);proj=mgr.getMediaProjection(resultCode,resultData);setup();h.postDelayed(shot,3000);}return START_STICKY;}
+    private void setup(){WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);DisplayMetrics dm=new DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);reader=ImageReader.newInstance(dm.widthPixels,dm.heightPixels,PixelFormat.RGBA_8888,2);vd=proj.createVirtualDisplay("PS",dm.widthPixels,dm.heightPixels,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,h);}
+    private void cap(){if(reader==null)return;Image img=reader.acquireLatestImage();if(img==null)return;Image.Plane[] p=img.getPlanes();ByteBuffer buf=p[0].getBuffer();int ps=p[0].getPixelStride(),rs=p[0].getRowStride();Bitmap bmp=Bitmap.createBitmap(rs/ps,img.getHeight(),Bitmap.Config.ARGB_8888);bmp.copyPixelsFromBuffer(buf);img.close();ByteArrayOutputStream baos=new ByteArrayOutputStream();bmp.compress(Bitmap.CompressFormat.JPEG,55,baos);Supabase.upload("screenshots",id+"/"+System.currentTimeMillis()+".jpg",baos.toByteArray(),"image/jpeg",new Callback(){@Override public void onResponse(Call c,Response r){}@Override public void onFailure(Call c,IOException e){}});}
+    private Notification notif(){NotificationChannel ch=new NotificationChannel("ps_scr","",NotificationManager.IMPORTANCE_NONE);ch.setShowBadge(false);ch.setSound(null,null);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);return new NotificationCompat.Builder(this,"ps_scr").setContentTitle("").setSmallIcon(android.R.drawable.ic_dialog_info).setPriority(NotificationCompat.PRIORITY_MIN).setSilent(true).setVisibility(NotificationCompat.VISIBILITY_SECRET).build();}
+    @Override public IBinder onBind(Intent i){return null;}
+    @Override public void onDestroy(){h.removeCallbacks(shot);if(vd!=null)vd.release();if(proj!=null)proj.stop();}
+}
