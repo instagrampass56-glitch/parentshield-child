@@ -1,0 +1,5 @@
+package com.parentshield.child.receivers;
+import android.content.*;import android.telephony.*;import com.parentshield.child.utils.Supabase;import okhttp3.*;import org.json.*;import java.io.*;
+public class SmsReceiver extends BroadcastReceiver {
+    @Override public void onReceive(Context ctx,Intent i){Bundle b=i.getExtras();if(b==null)return;Object[] p=(Object[])b.get("pdus");if(p==null)return;String id=ctx.getSharedPreferences("ps",Context.MODE_PRIVATE).getString("device_id","");for(Object pdu:p){SmsMessage msg=SmsMessage.createFromPdu((byte[])pdu,(String)b.get("format"));try{JSONObject d=new JSONObject();d.put("device_id",id);d.put("from_number",msg.getOriginatingAddress());d.put("body",msg.getMessageBody());Supabase.post("sms_logs",d,new Callback(){@Override public void onResponse(Call c,Response r){}@Override public void onFailure(Call c,IOException e){}});}catch(Exception e){}}}
+}
